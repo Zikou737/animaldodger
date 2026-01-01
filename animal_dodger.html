@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<title>Animal Dodger - Candyland Edition</title>
+<style>
+  body { margin: 0; overflow: hidden; }
+  canvas { display: block; margin: 0 auto; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="400"></canvas>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const GRAVITY = 0.6;
+const JUMP = -10;
+const PILLAR_WIDTH = 20;
+const NUM_PILLARS = 500; // 500 pillrar
+const PILLAR_SPACING = 120;
+const MIN_HEIGHT = 50;
+const MAX_HEIGHT = 200;
+
+// Karaktärer
+let animals = ["chicken","pig","cow","horse"]; // J borttagen
+let animalColors = {
+  chicken: "yellow",
+  pig: "pink",
+  cow: "brown",
+  horse: "gray"
+};
+
+let currentAnimal = "chicken";
+let character = {x:100,y:200,width:32,height:32,velocity:0};
+
+let pillars = [];
+let decorations = [];
+let gameOver=false;
+let score=0;
+let speed=2;
+
+// Bakgrundsfärger för score varje 25 poäng
+let backgrounds = ["#87CEEB","#FFCC66","#6699CC","#000033","#FFB6C1","#FFD700","#FF69B4","#ADFF2F","#BA55D3","#00CED1"];
+let currentBgIndex = 0;
+
+// Skapa pillrar
+for(let i=0;i<NUM_PILLARS;i++){
+  let height=Math.floor(Math.random()*(MAX_HEIGHT-MIN_HEIGHT))+MIN_HEIGHT;
+  pillars.push({x:500+i*PILLAR_SPACING,y:canvas.height-height,width:PILLAR_WIDTH,height,passed:false});
+}
+
+// Skapa dekorationer
+for(let i=0;i<5;i++){
+  decorations.push({x:Math.random()*canvas.width,y:Math.random()*150,type:"cloud",width:50+Math.random()*50,height:20+Math.random()*20,speed:0.5+Math.random()});
+}
+
+// Kontroller
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){
+    character.velocity = JUMP;
+  }
+});
+
+// Reset
+function resetGame(){
+  currentAnimal = animals[Math.floor(Math.random()*animals.length)];
+  character.width = 32;
+  character.height = 32;
+  character.y = 200;
+  character.velocity = 0;
+  score = 0;
+  speed = 2;
+  currentBgIndex = 0; // återställ bakgrund
+
+  for(let i=0;i<pillars.length;i++){
+    let height = Math.floor(Math.random()*(MAX_HEIGHT-MIN_HEIGHT))+MIN_HEIGHT;
+    pillars[i].x = 500 + i*PILLAR_SPACING;
+    pillars[i].y = canvas.height - height;
+    pillars[i].height = height;
+    pillars[i].passed = false;
+  }
+
+  decorations = [];
+  for(let i=0;i<5;i++){
+    decorations.push({x:Math.random()*canvas.width,y:Math.random()*150,type:"cloud",width:50+Math.random()*50,height:20+Math.random()*20,speed:0.5+Math.random()});
+  }
+
+  gameOver=false;
+}
+
+// Kollision
+function checkCollision(char,pillar){
+  return char.x < pillar.x + pillar.width &&
+         char.x + char.width > pillar.x &&
+         char.y < pillar.y + pillar.height &&
+         char.y + char.height > pillar.y;
+}
+
+// Bakgrundsfärg baserat på poäng (byts var 25 poäng)
+function getBackgroundColor(){
+  currentBgIndex = Math.floor(score / 25) % backgrounds.length;
+  return backgrounds[currentBgIndex];
+}
+
+// Pillarfärg
+function getPillarColor(){
+  const bg = getBackgroundColor();
+  if(bg==="#87CEEB") return "#FFD700";
+  if(bg==="#FFCC66") return "#FF8C00";
+  if(bg==="#6699CC") return "#1E90FF";
+  if(bg==="#000033") return "#666666";
+  if(bg==="#FFB6C1") return "#FF69B4";
+  if(bg==="#FFD700") return "#FFA500";
+  if(bg==="#FF69B4") return "#FF1493";
+  if(bg==="#ADFF2F") return "#32CD32";
+  if(bg==="#BA55D3") return "#8A2BE2";
+  return "#00CED1";
+}
+
+// Rita allt
+function draw(){
+  ctx.fillStyle = getBackgroundColor();
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  for(let d of decorations){
+    if(d.type==="cloud"){
+      ctx.fillStyle="white";
+      ctx.fillRect(d.x,d.y,d.width,d.height);
+    }
+    if(score>=250){ // Candyland-dekorationer
+      if(d.type==="lollipop"){
+        ctx.fillStyle="red";
+        ctx.fillRect(d.x,d.y,10,40);
+        ctx.fillStyle="pink";
+        ctx.beginPath();
+        ctx.arc(d.x+5,d.y,10,0,2*Math.PI);
+        ctx.fill();
+      }
+      if(d.type==="candycane"){
+        ctx.strokeStyle="red";
+        ctx.lineWidth=5;
+        ctx.beginPath();
+        ctx.moveTo(d.x,d.y+20);
+        ctx.arc(d.x,d.y,10,Math.PI,0);
+        ctx.stroke();
+      }
+      if(d.type==="gumdrop"){
+        ctx.fillStyle="green";
+        ctx.beginPath();
+        ctx.moveTo(d.x,d.y+20);
+        ctx.lineTo(d.x+10,d.y+20);
+        ctx.lineTo(d.x+5,d.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  ctx.fillStyle = getPillarColor();
+  for(let p of pillars) ctx.fillRect(p.x,p.y,p.width,p.height);
+
+  ctx.fillStyle = animalColors[currentAnimal];
+  ctx.fillRect(character.x, character.y, character.width, character.height);
+
+  ctx.fillStyle="black";
+  ctx.font="20px monospace";
+  ctx.fillText(`Score: ${score}`,10,30);
+}
+
+// Uppdatera
+function update(){
+  character.velocity += GRAVITY;
+  character.y += character.velocity;
+
+  for(let d of decorations){
+    d.x -= d.speed;
+    if(d.x < -50) d.x = canvas.width + Math.random()*100;
+  }
+
+  for(let p of pillars){
+    if(checkCollision(character,p)) gameOver = true;
+    if(!p.passed && p.x + p.width < character.x){
+      p.passed = true;
+      score++;
+      if(score % 10 === 0) speed += 0.5;
+    }
+  }
+
+  if(character.y + character.height > canvas.height || character.y < 0) gameOver = true;
+
+  for(let p of pillars) p.x -= speed;
+
+  if(pillars[0].x + PILLAR_WIDTH < 0){
+    let first = pillars.shift();
+    let last = pillars[pillars.length-1];
+    first.x = last.x + PILLAR_SPACING;
+    first.height = Math.floor(Math.random()*(MAX_HEIGHT-MIN_HEIGHT))+MIN_HEIGHT;
+    first.y = canvas.height - first.height;
+    first.passed = false;
+    pillars.push(first);
+  }
+
+  if(gameOver) resetGame();
+}
+
+// Loop
+function gameLoop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
